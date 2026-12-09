@@ -150,6 +150,7 @@
 
 <script type="module">
 /* ====================== Настройки ====================== */
+const APP_VER = 3;
 const MP_VER = '1.1.1'; // 1.2+ требует relaxed SIMD — Safari на iPhone его не умеет
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@${MP_VER}`;
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
@@ -284,14 +285,28 @@ let classifier = null;
 async function loadClassifier() {
   if (classifier) return classifier;
   if (window.__TEST_CLASSIFIER__) return (classifier = window.__TEST_CLASSIFIER__);
-  const { AudioClassifier, FilesetResolver } = await import(`${MP_BASE}/audio_bundle.mjs`);
-  const files = await FilesetResolver.forAudioTasks(`${MP_BASE}/wasm`);
-  classifier = await AudioClassifier.createFromOptions(files, {
-    baseOptions: { modelAssetPath: MODEL_URL },
-    maxResults: 40,
-    scoreThreshold: 0.02,
-  });
-  return classifier;
+  // Пробуем по очереди: обычная сборка → сборка без SIMD → более старая версия
+  const cdn = v => `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@${v}`;
+  const attempts = [
+    { v: MP_VER, files: FR => FR.forAudioTasks(`${cdn(MP_VER)}/wasm`) },
+    { v: MP_VER, files: () => ({ wasmLoaderPath: `${cdn(MP_VER)}/wasm/audio_wasm_nosimd_internal.js`,
+                                 wasmBinaryPath: `${cdn(MP_VER)}/wasm/audio_wasm_nosimd_internal.wasm` }) },
+    { v: '0.10.35', files: () => ({ wasmLoaderPath: `${cdn('0.10.35')}/wasm/audio_wasm_nosimd_internal.js`,
+                                    wasmBinaryPath: `${cdn('0.10.35')}/wasm/audio_wasm_nosimd_internal.wasm` }) },
+  ];
+  let lastErr;
+  for (const a of attempts) {
+    try {
+      const { AudioClassifier, FilesetResolver } = await import(`${cdn(a.v)}/audio_bundle.mjs`);
+      classifier = await AudioClassifier.createFromOptions(await a.files(FilesetResolver), {
+        baseOptions: { modelAssetPath: MODEL_URL },
+        maxResults: 40,
+        scoreThreshold: 0.02,
+      });
+      return classifier;
+    } catch (e) { console.warn('MediaPipe attempt failed', a, e); lastErr = e; }
+  }
+  throw lastErr;
 }
 
 function classifyClip(clip) {
@@ -364,7 +379,7 @@ async function startNight() {
     R = null;
     $('#homeMsg').textContent = e?.name === 'NotAllowedError'
       ? 'Нет доступа к микрофону. Разреши его: Аа в адресной строке → Настройки веб-сайта → Микрофон.'
-      : 'Не получилось запустить: ' + (e?.message || e) + '. Для первой загрузки нужен интернет.';
+      : `Не получилось запустить (версия ${APP_VER}): ` + (e?.message || e);
   }
 }
 
@@ -695,10 +710,12 @@ async function renderHome() {
       <div class="chips">${chips}</div></button>`;
   }).join('') : '<div class="empty">Пока пусто. Нажми «Начать сон» перед сном.</div>';
   $('#nights').querySelectorAll('.night').forEach(b => b.onclick = () => openReport(Number(b.dataset.id)));
+  let foot = 'Записи хранятся только на этом телефоне';
   try {
     const est = await navigator.storage?.estimate?.();
-    if (est) $('#foot').textContent = `Записи хранятся только на этом телефоне · занято ${(est.usage / 1048576).toFixed(1)} МБ`;
+    if (est) foot += ` · занято ${(est.usage / 1048576).toFixed(1)} МБ`;
   } catch {}
+  $('#foot').textContent = `${foot} · версия ${APP_VER}`;
 }
 
 function initSens() {
