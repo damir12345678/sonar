@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Сонар">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Сонар — звуки сна</title>
+<style>
+  :root{
+    --bg:#07080d; --card:#12141c; --card2:#191c27; --line:#232736;
+    --text:#e8eaf2; --muted:#8a90a6; --accent:#8b7cff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+  body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .screen{display:none;min-height:100vh;min-height:100dvh}
+  .screen.on{display:block}
+  .wrap{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+  h1{font-size:30px;margin:8px 0 2px;letter-spacing:-.5px}
+  h2{font-size:20px;margin:28px 0 10px}
+  .sub{color:var(--muted);font-size:14px}
+  button{font:inherit;color:inherit;border:0;cursor:pointer}
+  .big{width:100%;padding:20px;border-radius:20px;font-size:20px;font-weight:600;
+    background:linear-gradient(135deg,#6d5cff,#3b82f6);color:#fff;margin-top:18px}
+  .big:disabled{opacity:.5}
+  .ghost{background:var(--card2);padding:10px 14px;border-radius:12px;font-size:14px}
+  .danger{color:#ff7a7a}
+  .seg{display:flex;background:var(--card);border-radius:12px;padding:3px;margin-top:8px}
+  .seg button{flex:1;padding:9px 4px;border-radius:10px;background:transparent;font-size:14px;color:var(--muted)}
+  .seg button.sel{background:var(--card2);color:var(--text)}
+  .tips{background:var(--card);border-radius:16px;padding:14px 16px;margin-top:18px;font-size:14px;color:var(--muted)}
+  .tips b{color:var(--text)}
+  .tips ul{margin:6px 0 0;padding-left:18px}
+  .tips li{margin:4px 0}
+  .night{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:10px;width:100%;text-align:left;display:block}
+  .night .t{font-weight:600}
+  .night .chips{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:var(--card2);border-radius:999px;padding:3px 9px;font-size:13px}
+  .empty{color:var(--muted);font-size:14px;padding:6px 2px}
+  .msg{margin-top:12px;color:#ffb4b4;font-size:14px;min-height:1em}
+
+  /* ночной экран */
+  #sleep{background:#000;position:fixed;inset:0;overflow:hidden}
+  #sleep.on{display:block}
+  #sleepBox{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;transition:left 2s,top 2s;color:#2a2a33}
+  #clock{font-size:64px;font-weight:200;letter-spacing:2px;color:#33333d}
+  #sleepInfo{font-size:14px;margin-top:6px}
+  #sleepCounts{font-size:14px;margin-top:6px;min-height:1.2em;opacity:.3}
+  #lvl{width:120px;height:3px;background:#111;margin:14px auto 0;border-radius:3px;overflow:hidden}
+  #lvl i{display:block;height:100%;width:0;background:#2b2b55}
+  #wakeBtn{position:absolute;left:50%;bottom:calc(40px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    background:#0d0d12;color:#55556a;padding:14px 28px;border-radius:999px;font-size:16px}
+  #wakeBtn.arm{color:#ff9a9a;background:#1a0d0d}
+  #sleepWarn{position:absolute;left:16px;right:16px;top:calc(16px + env(safe-area-inset-top));color:#6b5a2a;font-size:13px;text-align:center}
+  #resumeBtn{display:none;position:absolute;left:50%;top:65%;transform:translateX(-50%);background:#1b1b2a;color:#aab;padding:14px 22px;border-radius:14px}
+
+  /* отчёт */
+  .back{background:none;color:var(--accent);padding:6px 0;font-size:16px}
+  .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:16px}
+  .tile{background:var(--card);border-radius:16px;padding:12px 14px;border-left:4px solid var(--c)}
+  .tile .e{font-size:22px}
+  .tile .n{font-size:22px;font-weight:700;margin-top:2px}
+  .tile .l{font-size:13px;color:var(--muted)}
+  .tl{background:var(--card);border-radius:16px;padding:14px 12px 8px;margin-top:10px}
+  .lane{display:flex;align-items:center;height:26px}
+  .lane .le{width:28px;font-size:16px;flex:none}
+  .lane .lb{position:relative;flex:1;height:14px;background:var(--card2);border-radius:4px}
+  .lane .lb i{position:absolute;top:0;bottom:0;border-radius:3px;min-width:3px}
+  .hours{position:relative;margin-left:28px;height:18px;font-size:11px;color:var(--muted)}
+  .hours span{position:absolute;transform:translateX(-50%)}
+  .ev{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:8px;border-left:4px solid var(--c)}
+  .ev .r1{display:flex;justify-content:space-between;gap:8px}
+  .ev .r1 b{font-weight:600}
+  .ev .tm{color:var(--muted);font-size:14px;white-space:nowrap}
+  .ev .lbl{color:var(--muted);font-size:12px;margin-top:3px}
+  .ev .pl{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .ev .pl button{background:var(--card2);border-radius:10px;padding:7px 12px;font-size:14px}
+  .ev .pl button.playing{background:var(--accent);color:#fff}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+  .filters button{background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--muted)}
+  .filters button.sel{background:var(--card2);color:var(--text)}
+  .foot{margin-top:26px;color:var(--muted);font-size:12px;text-align:center}
+  #loading{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:9;color:var(--muted)}
+  #loading.on{display:flex}
+  .spin{width:34px;height:34px;border:3px solid #333;border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- Главный экран -->
+<section id="home" class="screen on">
+  <div class="wrap">
+    <h1>🌙 Сонар</h1>
+    <div class="sub">Слушает ночь и утром показывает, кто храпел, болтал и пукал</div>
+
+    <button class="big" id="startBtn">Начать сон</button>
+    <div class="msg" id="homeMsg"></div>
+
+    <div style="margin-top:14px" class="sub">Чувствительность</div>
+    <div class="seg" id="sensSeg">
+      <button data-v="low">Низкая</button>
+      <button data-v="mid">Средняя</button>
+      <button data-v="high">Высокая</button>
+    </div>
+
+    <div class="tips">
+      <b>Перед сном:</b>
+      <ul>
+        <li>Поставь телефон на зарядку рядом с кроватью.</li>
+        <li>Экран останется включённым, но полностью чёрным. На iPhone 14 Pro чёрный цвет почти не тратит заряд. Можно положить экраном вниз.</li>
+        <li>Не блокируй телефон и не закрывай Safari: иначе iOS выключит микрофон.</li>
+        <li>Для надёжности: Настройки → Экран и яркость → Автоблокировка → <b>Никогда</b> (утром верни обратно).</li>
+        <li>Лучше добавить приложение на экран «Домой»: Поделиться → «На экран Домой». Тогда история точно не сотрётся.</li>
+      </ul>
+    </div>
+
+    <h2>История ночей</h2>
+    <div id="nights"></div>
+    <div class="foot" id="foot"></div>
+  </div>
+</section>
+
+<!-- Ночной экран -->
+<section id="sleep" class="screen">
+  <div id="sleepWarn"></div>
+  <div id="sleepBox">
+    <div id="clock">00:00</div>
+    <div id="sleepInfo">запись идёт</div>
+    <div id="sleepCounts"></div>
+    <div id="lvl"><i></i></div>
+  </div>
+  <button id="resumeBtn">Микрофон отключился — нажми, чтобы продолжить</button>
+  <button id="wakeBtn">Я проснулся</button>
+</section>
+
+<!-- Отчёт -->
+<section id="report" class="screen">
+  <div class="wrap" id="reportBox"></div>
+</section>
+
+<div id="loading"><div class="spin"></div><div id="loadingText">Загружаю…</div></div>
+
+<script type="module">
+/* ====================== Настройки ====================== */
+const MP_VER = '1.3.0';
+const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@${MP_VER}`;
+const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
+const SR = 16000;              // частота, с которой работает нейросеть
+const BLOCK = 1600;            // 0,1 секунды
+const PRE_BLOCKS = 15;         // 1,5 с записи до начала звука
+const END_QUIET = 20;          // 2 с тишины — звук закончился
+const MAX_BLOCKS = 150;        // максимум 15 с на один фрагмент
+const CLIPS_PER_EPISODE = 3;   // сколько записей хранить на эпизод
+const SENS = { low: 14, mid: 10, high: 6 }; // на сколько дБ громче фона
+
+const CATS = {
+  snore:  { name: 'Храп',           emoji: '😴', color: '#7c9cff', gap: 90 },
+  talk:   { name: 'Разговоры',      emoji: '🗣️', color: '#ffb86b', gap: 45 },
+  fart:   { name: 'Пуки',           emoji: '💨', color: '#a3e635', gap: 15 },
+  cough:  { name: 'Кашель и чих',   emoji: '🤧', color: '#f472b6', gap: 30 },
+  animal: { name: 'Животные',       emoji: '🐾', color: '#fbbf24', gap: 60 },
+  nature: { name: 'Природа',        emoji: '🌧️', color: '#34d399', gap: 120 },
+  other:  { name: 'Другие звуки',   emoji: '🔊', color: '#94a3b8', gap: 60 },
+};
+const CAT_ORDER = Object.keys(CATS);
+
+// Метки нейросети YAMNet (AudioSet) → наши категории
+const LABELS = {
+  snore: ['Snoring','Snort','Breathing','Wheeze','Gasp','Pant'],
+  talk: ['Speech','Male speech, man speaking','Female speech, woman speaking','Child speech, kid speaking',
+    'Conversation','Narration, monologue','Babbling','Whispering','Laughter','Baby laughter','Giggle',
+    'Snicker','Belly laugh','Chuckle, chortle','Shout','Bellow','Whoop','Yell','Children shouting',
+    'Screaming','Groan','Grunt','Sigh','Humming','Singing','Crying, sobbing','Whimper','Wail, moan'],
+  fart: ['Fart'],
+  cough: ['Cough','Sneeze','Throat clearing','Sniff','Hiccup','Burping, eructation'],
+  animal: ['Animal','Domestic animals, pets','Dog','Bark','Yip','Howl','Bow-wow','Growling','Whimper (dog)',
+    'Cat','Purr','Meow','Hiss','Caterwaul','Livestock, farm animals, working animals','Horse','Clip-clop',
+    'Neigh, whinny','Cattle, bovinae','Moo','Pig','Oink','Goat','Bleat','Sheep','Fowl','Chicken, rooster',
+    'Cluck','Crowing, cock-a-doodle-doo','Turkey','Gobble','Duck','Quack','Goose','Honk','Wild animals',
+    'Roaring cats (lions, tigers)','Roar','Bird','Bird vocalization, bird call, bird song','Chirp, tweet',
+    'Squawk','Pigeon, dove','Coo','Crow','Caw','Owl','Hoot','Bird flight, flapping wings','Canidae, dogs, wolves',
+    'Rodents, rats, mice','Mouse','Patter','Insect','Cricket','Mosquito','Fly, housefly','Buzz','Bee, wasp, etc.',
+    'Frog','Croak','Snake','Rattle','Whale vocalization','Gull, seagull'],
+  nature: ['Wind','Rustling leaves','Howl (wind)','Thunderstorm','Thunder','Water','Rain','Raindrop',
+    'Rain on surface','Stream','Waterfall','Ocean','Waves, surf','Fire','Crackle','Natural sounds','Gurgling'],
+};
+const LABEL2CAT = {};
+for (const [c, arr] of Object.entries(LABELS)) for (const l of arr) LABEL2CAT[l] = c;
+
+// Фон и шум микрофона — не считаем событиями
+const NOISE = new Set(['Silence','White noise','Pink noise','Static','Hum','Noise','Environmental noise',
+  'Mains hum','Inside, small room','Inside, large room or hall','Inside, public space','Outside, urban or manmade',
+  'Outside, rural or natural','Wind noise (microphone)','Sound effect','Distortion','Echo','Reverberation']);
+
+// Перевод популярных «прочих» звуков
+const RU = {
+  'Snoring':'Храп','Snort':'Сопение','Breathing':'Дыхание','Wheeze':'Хрип','Gasp':'Вздох','Speech':'Речь',
+  'Male speech, man speaking':'Мужской голос','Female speech, woman speaking':'Женский голос',
+  'Child speech, kid speaking':'Детский голос','Conversation':'Разговор','Whispering':'Шёпот',
+  'Laughter':'Смех','Giggle':'Хихиканье','Shout':'Крик','Yell':'Крик','Groan':'Стон','Sigh':'Вздох',
+  'Fart':'Пук','Cough':'Кашель','Sneeze':'Чих','Throat clearing':'Откашливание','Sniff':'Шмыганье',
+  'Hiccup':'Икота','Burping, eructation':'Отрыжка','Animal':'Животное','Dog':'Собака','Bark':'Лай',
+  'Howl':'Вой','Cat':'Кошка','Meow':'Мяу','Purr':'Мурлыканье','Bird':'Птица',
+  'Bird vocalization, bird call, bird song':'Пение птиц','Chirp, tweet':'Чириканье','Crow':'Ворона',
+  'Owl':'Сова','Rooster':'Петух','Chicken, rooster':'Петух/курица','Crowing, cock-a-doodle-doo':'Кукареку',
+  'Insect':'Насекомое','Cricket':'Сверчок','Mosquito':'Комар','Fly, housefly':'Муха','Frog':'Лягушка',
+  'Rain':'Дождь','Raindrop':'Капли дождя','Rain on surface':'Дождь по крыше','Thunder':'Гром',
+  'Thunderstorm':'Гроза','Wind':'Ветер','Rustling leaves':'Шелест листьев','Water':'Вода',
+  'Ocean':'Море','Waves, surf':'Волны','Stream':'Ручей','Domestic animals, pets':'Домашнее животное',
+  'Door':'Дверь','Knock':'Стук','Slam':'Хлопок','Vehicle':'Транспорт','Car':'Машина','Motorcycle':'Мотоцикл',
+  'Siren':'Сирена','Music':'Музыка','Alarm':'Будильник/сигнал','Telephone':'Телефон','Ringtone':'Звонок',
+  'Clock':'Часы','Tick-tock':'Тиканье','Walk, footsteps':'Шаги','Engine':'Мотор','Aircraft':'Самолёт',
+  'Air conditioning':'Кондиционер','Mechanical fan':'Вентилятор','Toilet flush':'Слив унитаза',
+  'Water tap, faucet':'Кран','Rustle':'Шорох','Rub':'Трение','Scratch':'Царапанье','Tap':'Постукивание',
+  'Thump, thud':'Глухой удар','Clapping':'Хлопки','Chewing, mastication':'Жевание','Gargling':'Полоскание',
+  'Stomach rumble':'Урчание в животе','Heart sounds, heartbeat':'Сердцебиение','Typing':'Печать',
+  'Television':'Телевизор','Radio':'Радио','Bell':'Колокол','Train':'Поезд','Bus':'Автобус',
+  'Truck':'Грузовик','Explosion':'Взрыв','Fireworks':'Фейерверк','Bang':'Бах','Squeak':'Скрип',
+  'Creak':'Скрип','Drip':'Капанье','Pour':'Льётся вода','Speech synthesizer':'Синтезатор речи',
+};
+
+/* ====================== База данных (история) ====================== */
+let db;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('sonar', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('nights', { keyPath: 'id', autoIncrement: true });
+      const ev = d.createObjectStore('events', { keyPath: 'id', autoIncrement: true });
+      ev.createIndex('night', 'nightId');
+      d.createObjectStore('clips'); // ключ: "eventId:номер"
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+const rq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const os = (s, m = 'readonly') => db.transaction(s, m).objectStore(s);
+const dbPut = (s, v, k) => rq(k === undefined ? os(s, 'readwrite').put(v) : os(s, 'readwrite').put(v, k));
+const dbGet = (s, k) => rq(os(s).get(k));
+const dbAll = s => rq(os(s).getAll());
+const dbDel = (s, k) => rq(os(s, 'readwrite').delete(k));
+const eventsOf = id => rq(os('events').index('night').getAll(id));
+
+/* ====================== Утилиты ====================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const hm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function fmtDur(ms) {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} сек`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} мин`;
+  return `${Math.floor(m / 60)} ч ${m % 60} мин`;
+}
+function plural(n, one, few, many) {
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return one;
+  if (a >= 2 && a <= 4 && (b < 10 || b >= 20)) return few;
+  return many;
+}
+const times = n => `${n} ${plural(n, 'раз', 'раза', 'раз')}`;
+function nightTitle(n) {
+  const d = new Date(n.end || n.start);
+  const s = d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' });
+  return 'Ночь → ' + s;
+}
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } }
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); }
+function loading(text) { $('#loading').classList.toggle('on', !!text); if (text) $('#loadingText').textContent = text; }
+
+/* ====================== Нейросеть ====================== */
+let classifier = null;
+async function loadClassifier() {
+  if (classifier) return classifier;
+  if (window.__TEST_CLASSIFIER__) return (classifier = window.__TEST_CLASSIFIER__);
+  const { AudioClassifier, FilesetResolver } = await import(`${MP_BASE}/audio_bundle.mjs`);
+  const files = await FilesetResolver.forAudioTasks(`${MP_BASE}/wasm`);
+  classifier = await AudioClassifier.createFromOptions(files, {
+    baseOptions: { modelAssetPath: MODEL_URL },
+    maxResults: 40,
+    scoreThreshold: 0.02,
+  });
+  return classifier;
+}
+
+function classifyClip(clip) {
+  const res = classifier.classify(clip, SR);
+  const best = {};
+  for (const r of res) for (const c of r.classifications) for (const k of c.categories) {
+    if (!(k.score <= (best[k.categoryName] || 0))) best[k.categoryName] = k.score;
+  }
+  const labels = Object.entries(best).filter(([l]) => !NOISE.has(l)).sort((a, b) => b[1] - a[1]);
+  if (!labels.length || labels[0][1] < 0.08) return null; // просто фон
+  const cs = {};
+  for (const [l, s] of labels) { const c = LABEL2CAT[l]; if (c) cs[c] = Math.max(cs[c] || 0, s); }
+  let cat = 'other', score = 0;
+  for (const [c, s] of Object.entries(cs)) if (s > score) { cat = c; score = s; }
+  // Нейросеть занижает пуки: если уверена хоть немного — считаем пуком
+  const f = best['Fart'] || 0;
+  if (f >= 0.15 && cat !== 'fart' && f >= score * 0.5) { cat = 'fart'; score = f; }
+  if (score < 0.1) cat = 'other';
+  return { cat, labels: labels.slice(0, 3).map(([l, s]) => [l, Math.round(s * 100)]) };
+}
+
+function wavBlob(f32) {
+  const n = f32.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(f32[i]));
+  const g = Math.min(10, 0.9 / (pk || 1)); // ночные звуки тихие — усиливаем
+  for (let i = 0; i < n; i++) {
+    const s = Math.max(-1, Math.min(1, f32[i] * g));
+    v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+/* ====================== Запись ночи ====================== */
+let R = null; // состояние текущей ночи
+
+async function startNight() {
+  $('#homeMsg').textContent = '';
+  // AudioContext создаём сразу по нажатию — так требует iOS
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  ctx.resume();
+  try {
+    loading('Загружаю нейросеть… (первый раз ~10 МБ)');
+    await loadClassifier();
+    loading('Включаю микрофон…');
+    R = {
+      ctx, sens: store('sens') || 'mid', night: null, stream: null, src: null, proc: null,
+      rsPos: 0, rsAcc: 0, rsCnt: 0, blk: new Float32Array(BLOCK), blkN: 0,
+      pre: [], ev: null, loudRun: 0, floor: null, level: -100,
+      queue: [], busy: false, lastByCat: {}, counts: {}, wake: null, stopping: false,
+    };
+    await startMic();
+    const night = { start: Date.now(), end: null, sens: R.sens, total: 0 };
+    night.id = await dbPut('nights', night);
+    R.night = night;
+    try { await navigator.storage?.persist?.(); } catch {}
+    loading(null);
+    show('sleep');
+    await keepAwake();
+    tick();
+  } catch (e) {
+    loading(null);
+    console.error(e);
+    try { ctx.close(); } catch {}
+    R = null;
+    $('#homeMsg').textContent = e?.name === 'NotAllowedError'
+      ? 'Нет доступа к микрофону. Разреши его: Аа в адресной строке → Настройки веб-сайта → Микрофон.'
+      : 'Не получилось запустить: ' + (e?.message || e) + '. Для первой загрузки нужен интернет.';
+  }
+}
+
+async function startMic() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
+  });
+  R.stream = stream;
+  stream.getAudioTracks().forEach(t => t.onended = () => micLost());
+  R.src = R.ctx.createMediaStreamSource(stream);
+  R.proc = R.ctx.createScriptProcessor(4096, 1, 1);
+  R.proc.onaudioprocess = e => onAudio(e.inputBuffer.getChannelData(0));
+  const mute = R.ctx.createGain(); mute.gain.value = 0;
+  R.src.connect(R.proc); R.proc.connect(mute); mute.connect(R.ctx.destination);
+  R.ctx.onstatechange = () => { if (R && !R.stopping && R.ctx.state !== 'running') R.ctx.resume().catch(() => {}); };
+  await R.ctx.resume();
+  $('#resumeBtn').style.display = 'none';
+}
+
+function micLost() {
+  if (!R || R.stopping) return;
+  $('#resumeBtn').style.display = 'block';
+}
+
+async function resumeMic() {
+  if (!R) return;
+  try {
+    R.stream?.getTracks().forEach(t => t.stop());
+    try { R.src?.disconnect(); R.proc?.disconnect(); } catch {}
+    await startMic();
+  } catch (e) { $('#sleepWarn').textContent = 'Микрофон недоступен: ' + (e.message || e); }
+}
+
+// Понижаем частоту до 16 кГц и режем на блоки по 0,1 с
+function onAudio(input) {
+  if (!R || R.stopping) return;
+  const ratio = R.ctx.sampleRate / SR;
+  for (let i = 0; i < input.length; i++) {
+    R.rsAcc += input[i]; R.rsCnt++; R.rsPos += 1;
+    if (R.rsPos >= ratio) {
+      R.rsPos -= ratio;
+      R.blk[R.blkN++] = R.rsAcc / R.rsCnt; R.rsAcc = 0; R.rsCnt = 0;
+      if (R.blkN === BLOCK) { onBlock(R.blk); R.blk = new Float32Array(BLOCK); R.blkN = 0; }
+    }
+  }
+}
+
+function onBlock(b) {
+  let sum = 0; for (let i = 0; i < b.length; i++) sum += b[i] * b[i];
+  const db = 10 * Math.log10(sum / b.length + 1e-12);
+  R.level = db;
+  if (R.floor === null) R.floor = db;
+  const thr = R.floor + SENS[R.sens];
+  const loud = db > thr && db > -80;
+
+  if (!R.ev) {
+    R.pre.push(b); if (R.pre.length > PRE_BLOCKS) R.pre.shift();
+    if (loud) {
+      if (++R.loudRun >= 2) {
+        R.ev = { t0: Date.now() - R.pre.length * 100, blocks: R.pre, quiet: 0, peak: db };
+        R.pre = []; R.loudRun = 0;
+      }
+    } else {
+      R.loudRun = 0;
+      // фон подстраивается: быстро вниз, медленно вверх
+      R.floor += (db - R.floor) * (db < R.floor ? 0.05 : 0.01);
+    }
+  } else {
+    const e = R.ev;
+    e.blocks.push(b); e.peak = Math.max(e.peak, db);
+    e.quiet = db > thr - 3 ? 0 : e.quiet + 1;
+    R.floor += (db - R.floor) * 0.002; // постоянный шум (вентилятор) постепенно станет фоном
+    if (e.quiet >= END_QUIET || e.blocks.length >= MAX_BLOCKS) finishEvent();
+  }
+}
+
+function finishEvent() {
+  const e = R.ev; R.ev = null;
+  if (!e) return;
+  const clip = new Float32Array(e.blocks.length * BLOCK);
+  e.blocks.forEach((b, i) => clip.set(b, i * BLOCK));
+  R.queue.push({ clip, t0: e.t0, dur: e.blocks.length * 100, peak: e.peak });
+  setTimeout(processQueue, 0);
+}
+
+async function processQueue() {
+  if (!R || R.busy) return;
+  R.busy = true;
+  try {
+    while (R.queue.length) {
+      const item = R.queue.shift();
+      let r = null;
+      try { r = classifyClip(item.clip); } catch (err) { console.error(err); }
+      if (r) await saveEvent(item, r);
+    }
+  } finally { if (R) R.busy = false; }
+}
+
+async function saveEvent(item, r) {
+  const { cat, labels } = r;
+  const end = item.t0 + item.dur;
+  const last = R.lastByCat[cat];
+  let ev;
+  if (last && item.t0 - last.end < CATS[cat].gap * 1000) {
+    ev = last; ev.end = end; ev.n++; ev.loud += item.dur;
+    if (ev.clips < CLIPS_PER_EPISODE) { await dbPut('clips', wavBlob(item.clip), `${ev.id}:${ev.clips}`); ev.clips++; }
+    await dbPut('events', ev);
+  } else {
+    ev = { nightId: R.night.id, cat, start: item.t0, end, n: 1, loud: item.dur, labels, clips: 1 };
+    ev.id = await dbPut('events', ev);
+    await dbPut('clips', wavBlob(item.clip), `${ev.id}:0`);
+    R.lastByCat[cat] = ev;
+  }
+  R.counts[cat] = (R.counts[cat] || 0) + 1;
+  R.night.total++;
+  R.night.end = end; // если Safari закроется — ночь не потеряется
+  await dbPut('nights', R.night);
+}
+
+async function keepAwake() {
+  $('#sleepWarn').textContent = '';
+  try {
+    if (!('wakeLock' in navigator)) throw new Error('нет');
+    R.wake = await navigator.wakeLock.request('screen');
+  } catch {
+    $('#sleepWarn').textContent = 'Телефон может сам заблокироваться. Поставь Автоблокировку → Никогда.';
+  }
+}
+
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !R || R.stopping) return;
+  await keepAwake();
+  if (R.ctx.state !== 'running') R.ctx.resume().catch(() => {});
+  const t = R.stream?.getAudioTracks()[0];
+  if (!t || t.readyState === 'ended') resumeMic().catch(micLost);
+});
+
+// Часы и сдвиг текста (чтобы не «выжечь» OLED)
+function tick() {
+  if (!R || R.stopping) return;
+  const now = new Date();
+  $('#clock').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const total = R.night?.total || 0;
+  $('#sleepInfo').textContent = `запись с ${hm(R.night.start)} · ${total} ${plural(total, 'звук', 'звука', 'звуков')}`;
+  $('#sleepCounts').textContent = CAT_ORDER.filter(c => R.counts[c]).map(c => `${CATS[c].emoji} ${R.counts[c]}`).join('  ');
+  const lv = Math.max(0, Math.min(1, (R.level + 80) / 60));
+  $('#lvl i').style.width = (lv * 100) + '%';
+  if (now.getSeconds() === 0 || !R.moved) {
+    R.moved = true;
+    $('#sleepBox').style.left = (35 + Math.random() * 30) + '%';
+    $('#sleepBox').style.top = (28 + Math.random() * 30) + '%';
+  }
+  setTimeout(tick, 1000);
+}
+
+let armT = null;
+$('#wakeBtn').onclick = () => {
+  const b = $('#wakeBtn');
+  if (!b.classList.contains('arm')) {
+    b.classList.add('arm'); b.textContent = 'Нажми ещё раз, чтобы закончить';
+    clearTimeout(armT); armT = setTimeout(() => { b.classList.remove('arm'); b.textContent = 'Я проснулся'; }, 4000);
+    return;
+  }
+  b.classList.remove('arm'); b.textContent = 'Я проснулся';
+  stopNight();
+};
+$('#resumeBtn').onclick = () => resumeMic();
+
+async function stopNight() {
+  if (!R) return;
+  loading('Собираю отчёт…');
+  const r = R;
+  r.stopping = true;            // больше не слушаем
+  if (r.ev) finishEvent();
+  // дообработать очередь
+  while (r.busy || r.queue.length) {
+    if (!r.busy) await processQueue(); else await new Promise(ok => setTimeout(ok, 50));
+  }
+  r.night.end = Date.now();
+  await dbPut('nights', r.night);
+  try { await r.wake?.release(); } catch {}
+  r.stream?.getTracks().forEach(t => t.stop());
+  try { r.proc.onaudioprocess = null; r.src.disconnect(); r.proc.disconnect(); } catch {}
+  try { await r.ctx.close(); } catch {}
+  const id = r.night.id;
+  R = null;
+  loading(null);
+  await openReport(id);
+}
+
+/* ====================== Отчёт ====================== */
+let player = null, playingBtn = null, playingUrl = null;
+function stopPlay() {
+  if (player) { player.pause(); player = null; }
+  if (playingUrl) { URL.revokeObjectURL(playingUrl); playingUrl = null; }
+  if (playingBtn) { playingBtn.classList.remove('playing'); playingBtn.textContent = playingBtn.dataset.label; playingBtn = null; }
+}
+async function play(btn) {
+  const same = btn === playingBtn;
+  stopPlay();
+  if (same) return;
+  const blob = await dbGet('clips', btn.dataset.key);
+  if (!blob) return;
+  playingUrl = URL.createObjectURL(blob);
+  player = new Audio(playingUrl);
+  playingBtn = btn; btn.classList.add('playing'); btn.textContent = '■ стоп';
+  player.onended = stopPlay;
+  player.play().catch(stopPlay);
+}
+
+function summarize(events) {
+  const s = {};
+  for (const e of events) {
+    const x = s[e.cat] || (s[e.cat] = { n: 0, span: 0, episodes: 0 });
+    x.n += e.n; x.episodes++; x.span += Math.max(e.end - e.start, e.loud);
+  }
+  return s;
+}
+
+let reportFilter = 'all';
+async function openReport(id) {
+  stopPlay();
+  reportFilter = 'all';
+  const night = await dbGet('nights', id);
+  if (!night) return goHome();
+  const events = (await eventsOf(id)).sort((a, b) => a.start - b.start);
+  renderReport(night, events);
+  show('report');
+}
+
+function renderReport(night, events) {
+  const s = summarize(events);
+  const start = night.start, end = Math.max(night.end || start, ...events.map(e => e.end), start + 60000);
+  const span = end - start;
+  const cats = CAT_ORDER.filter(c => s[c]);
+
+  const tiles = CAT_ORDER.filter(c => c !== 'other' || s.other).map(c => {
+    const x = s[c];
+    return `<div class="tile" style="--c:${CATS[c].color}">
+      <div class="e">${CATS[c].emoji}</div>
+      <div class="n">${x ? times(x.n) : '—'}</div>
+      <div class="l">${CATS[c].name}${x ? ' · ' + fmtDur(x.span) : ''}</div></div>`;
+  }).join('');
+
+  // шкала времени по часам
+  let hours = '';
+  const h0 = new Date(start); h0.setMinutes(0, 0, 0);
+  const stepH = span > 6 * 3600e3 ? 2 : 1;
+  for (let t = h0.getTime() + 3600e3; t < end; t += 3600e3 * stepH) {
+    hours += `<span style="left:${((t - start) / span) * 100}%">${pad(new Date(t).getHours())}</span>`;
+  }
+  const lanes = cats.map(c => `<div class="lane"><div class="le">${CATS[c].emoji}</div><div class="lb">${
+    events.filter(e => e.cat === c).map(e =>
+      `<i style="left:${((e.start - start) / span) * 100}%;width:${((e.end - e.start) / span) * 100}%;background:${CATS[c].color}"></i>`
+    ).join('')}</div></div>`).join('');
+
+  const filters = ['all', ...cats].map(c => `<button data-f="${c}" class="${reportFilter === c ? 'sel' : ''}">${
+    c === 'all' ? 'Все' : CATS[c].emoji + ' ' + CATS[c].name}</button>`).join('');
+
+  const list = events.filter(e => reportFilter === 'all' || e.cat === reportFilter).map(e => {
+    const C = CATS[e.cat];
+    let title = C.name;
+    if (e.cat === 'other' && e.labels?.[0]) title = RU[e.labels[0][0]] || e.labels[0][0];
+    const dur = e.end - e.start;
+    const when = dur > 60000 ? `${hm(e.start)}–${hm(e.end)}` : hm(e.start);
+    const extra = e.n > 1 ? ` · ${times(e.n)} за ${fmtDur(dur)}` : '';
+    const btns = Array.from({ length: e.clips || 0 }, (_, k) => {
+      const lab = e.clips > 1 ? `▶ ${k + 1}` : '▶ слушать';
+      return `<button data-key="${e.id}:${k}" data-label="${lab}">${lab}</button>`;
+    }).join('');
+    const lbl = (e.labels || []).map(([l, p]) => `${esc(RU[l] || l)} ${p}%`).join(', ');
+    return `<div class="ev" style="--c:${C.color}">
+      <div class="r1"><b>${C.emoji} ${esc(title)}${extra}</b><span class="tm">${when}</span></div>
+      <div class="lbl">${lbl}</div>
+      <div class="pl">${btns}</div></div>`;
+  }).join('');
+
+  $('#reportBox').innerHTML = `
+    <button class="back" id="backBtn">‹ Все ночи</button>
+    <h1 style="font-size:24px">${esc(nightTitle(night))}</h1>
+    <div class="sub">${hm(start)} – ${hm(end)} · ${fmtDur(span)}${night.end ? '' : ' · запись прервалась'}</div>
+    ${events.length ? `
+      <div class="tiles">${tiles}</div>
+      <h2>Когда что было</h2>
+      <div class="tl">${lanes}<div class="hours">${hours}</div></div>
+      <h2>Все звуки</h2>
+      <div class="filters">${filters}</div>
+      ${list || '<div class="empty">Ничего</div>'}
+    ` : '<div class="tips" style="margin-top:20px">Тихая ночь — ни одного заметного звука. Если ты точно храпел, поставь чувствительность «Высокая».</div>'}
+    <div style="margin-top:28px;text-align:center"><button class="ghost danger" id="delBtn">Удалить эту ночь</button></div>`;
+
+  $('#backBtn').onclick = goHome;
+  $('#delBtn').onclick = async () => {
+    const b = $('#delBtn');
+    if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Точно удалить? Нажми ещё раз'; return; }
+    loading('Удаляю…');
+    for (const e of events) { for (let k = 0; k < (e.clips || 0); k++) await dbDel('clips', `${e.id}:${k}`); await dbDel('events', e.id); }
+    await dbDel('nights', night.id);
+    loading(null);
+    goHome();
+  };
+  $('#reportBox').querySelectorAll('.filters button').forEach(b => b.onclick = () => {
+    stopPlay(); reportFilter = b.dataset.f; renderReport(night, events);
+  });
+  $('#reportBox').querySelectorAll('.pl button').forEach(b => b.onclick = () => play(b));
+}
+
+/* ====================== Главный экран ====================== */
+async function goHome() {
+  stopPlay();
+  show('home');
+  await renderHome();
+}
+
+async function renderHome() {
+  const nights = (await dbAll('nights')).sort((a, b) => b.start - a.start);
+  const allEvents = await dbAll('events');
+  const byNight = {};
+  for (const e of allEvents) (byNight[e.nightId] ||= []).push(e);
+  $('#nights').innerHTML = nights.length ? nights.map(n => {
+    const s = summarize(byNight[n.id] || []);
+    const end = n.end || n.start;
+    const chips = CAT_ORDER.filter(c => s[c]).map(c => `<span class="chip">${CATS[c].emoji} ${s[c].n}</span>`).join('')
+      || '<span class="chip">тихо 🤫</span>';
+    return `<button class="night" data-id="${n.id}">
+      <div class="t">${esc(nightTitle(n))}</div>
+      <div class="sub">${hm(n.start)} – ${hm(end)} · ${fmtDur(end - n.start)}</div>
+      <div class="chips">${chips}</div></button>`;
+  }).join('') : '<div class="empty">Пока пусто. Нажми «Начать сон» перед сном.</div>';
+  $('#nights').querySelectorAll('.night').forEach(b => b.onclick = () => openReport(Number(b.dataset.id)));
+  try {
+    const est = await navigator.storage?.estimate?.();
+    if (est) $('#foot').textContent = `Записи хранятся только на этом телефоне · занято ${(est.usage / 1048576).toFixed(1)} МБ`;
+  } catch {}
+}
+
+function initSens() {
+  const cur = store('sens') || 'mid';
+  document.querySelectorAll('#sensSeg button').forEach(b => {
+    b.classList.toggle('sel', b.dataset.v === cur);
+    b.onclick = () => { store('sens', b.dataset.v); initSens(); };
+  });
+}
+
+$('#startBtn').onclick = startNight;
+
+(async () => {
+  initSens();
+  try {
+    db = await openDB();
+  } catch (e) {
+    $('#homeMsg').textContent = 'Не удалось открыть хранилище: ' + (e?.message || e);
+    return;
+  }
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    $('#homeMsg').textContent = 'Открой страницу по https:// в Safari — иначе микрофон недоступен.';
+  }
+  await renderHome();
+})();
+</script>
+</body>
+</html>
