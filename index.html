@@ -5,23 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Сонар">
-<meta name="theme-color" content="#fdf6f0">
+<meta name="theme-color" content="#0b0a14">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <title>Сонар — звуки сна</title>
 <style>
   :root{
-    --bg:#fdf6f0; --card:#ffffff; --card2:#f6effb; --line:#efe3f5;
-    --text:#4a3a4f; --muted:#a08fa8; --accent:#9b7bea; --pink:#f7a8c0; --peach:#ffd9bf;
-    --shadow:0 4px 18px rgba(155,123,234,.12);
+    --bg:#0b0a14; --card:#16131f; --card2:#221d30; --line:#2a2438;
+    --text:#ece6f5; --muted:#9a8fae; --accent:#b39dff; --pink:#f7a8c0; --peach:#ffd9bf;
+    --shadow:none;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;background:var(--bg);color:var(--text);
+  html,body{margin:0;background:#0b0a14;color:var(--text);
     font:16px/1.4 ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
-  body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='%23e9dcf5'%3E%3Cellipse cx='30' cy='36' rx='7' ry='6'/%3E%3Ccircle cx='22' cy='26' r='3'/%3E%3Ccircle cx='30' cy='23' r='3'/%3E%3Ccircle cx='38' cy='26' r='3'/%3E%3Cellipse cx='90' cy='96' rx='7' ry='6'/%3E%3Ccircle cx='82' cy='86' r='3'/%3E%3Ccircle cx='90' cy='83' r='3'/%3E%3Ccircle cx='98' cy='86' r='3'/%3E%3C/g%3E%3C/svg%3E")}
+  body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  /* сверху — ночное небо (Safari красит полоску статуса в цвет фона страницы), ниже — пастель с лапками */
+  #home,#report{background-color:var(--bg);background-repeat:no-repeat,repeat;
+    background-image:radial-gradient(circle at 8% 28px,#fff 0 1.2px,transparent 2.0px),radial-gradient(circle at 22% 70px,#fff 0 0.9px,transparent 1.7000000000000002px),radial-gradient(circle at 31% 18px,#fff 0 1.0px,transparent 1.8px),radial-gradient(circle at 68% 40px,#fff 0 1.3px,transparent 2.1px),radial-gradient(circle at 80% 14px,#fff 0 0.9px,transparent 1.7000000000000002px),radial-gradient(circle at 91% 64px,#fff 0 1.1px,transparent 1.9000000000000001px),radial-gradient(circle at 55% 92px,#fff 0 0.8px,transparent 1.6px),radial-gradient(circle at 13% 120px,#fff 0 0.9px,transparent 1.7000000000000002px),radial-gradient(circle at 88% 130px,#fff 0 1.0px,transparent 1.8px),radial-gradient(circle at 40% 150px,#fff 0 0.7px,transparent 1.5px),
+      linear-gradient(180deg,#0b0a14 0,#1a1530 260px,rgba(11,10,20,0) 420px),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='%23181424'%3E%3Cellipse cx='30' cy='36' rx='7' ry='6'/%3E%3Ccircle cx='22' cy='26' r='3'/%3E%3Ccircle cx='30' cy='23' r='3'/%3E%3Ccircle cx='38' cy='26' r='3'/%3E%3Cellipse cx='90' cy='96' rx='7' ry='6'/%3E%3Ccircle cx='82' cy='86' r='3'/%3E%3Ccircle cx='90' cy='83' r='3'/%3E%3Ccircle cx='98' cy='86' r='3'/%3E%3C/g%3E%3C/svg%3E")}
+  #report{background-image:radial-gradient(circle at 8% 28px,#fff 0 1.2px,transparent 2.0px),radial-gradient(circle at 22% 70px,#fff 0 0.9px,transparent 1.7000000000000002px),radial-gradient(circle at 31% 18px,#fff 0 1.0px,transparent 1.8px),radial-gradient(circle at 68% 40px,#fff 0 1.3px,transparent 2.1px),radial-gradient(circle at 80% 14px,#fff 0 0.9px,transparent 1.7000000000000002px),radial-gradient(circle at 91% 64px,#fff 0 1.1px,transparent 1.9000000000000001px),radial-gradient(circle at 55% 92px,#fff 0 0.8px,transparent 1.6px),radial-gradient(circle at 13% 120px,#fff 0 0.9px,transparent 1.7000000000000002px),radial-gradient(circle at 88% 130px,#fff 0 1.0px,transparent 1.8px),radial-gradient(circle at 40% 150px,#fff 0 0.7px,transparent 1.5px),
+      linear-gradient(180deg,#0b0a14 0,#1a1530 160px,rgba(11,10,20,0) 260px),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='%23181424'%3E%3Cellipse cx='30' cy='36' rx='7' ry='6'/%3E%3Ccircle cx='22' cy='26' r='3'/%3E%3Ccircle cx='30' cy='23' r='3'/%3E%3Ccircle cx='38' cy='26' r='3'/%3E%3Cellipse cx='90' cy='96' rx='7' ry='6'/%3E%3Ccircle cx='82' cy='86' r='3'/%3E%3Ccircle cx='90' cy='83' r='3'/%3E%3Ccircle cx='98' cy='86' r='3'/%3E%3C/g%3E%3C/svg%3E")}
+  #home .hero h1{color:#fff}
+  #home .hero .sub{color:#c9bfe0}
+  #report .back{color:#d4c8ff}
+  #report .rhead h1{color:#fff}
+  #report .rhead .sub{color:var(--muted)}
   .screen{display:none;min-height:100vh;min-height:100dvh}
   .screen.on{display:block}
   .wrap{max-width:560px;margin:0 auto;padding:16px 16px 40px}
@@ -36,7 +48,7 @@
     background:linear-gradient(135deg,#f7a8c0,#9b7bea);color:#fff;margin-top:18px;box-shadow:0 8px 22px rgba(155,123,234,.35)}
   .big:active{transform:scale(.98)}
   .ghost{background:var(--card2);padding:10px 16px;border-radius:999px;font-size:14px}
-  .danger{color:#d9536f}
+  .danger{color:#ff8fa3}
   .seg{display:flex;background:var(--card);border-radius:999px;padding:4px;margin-top:8px;box-shadow:var(--shadow)}
   .seg button{flex:1;padding:9px 4px;border-radius:999px;background:transparent;font-size:14px;color:var(--muted)}
   .seg button.sel{background:var(--card2);color:var(--accent);font-weight:700}
@@ -51,7 +63,7 @@
   .chip{background:var(--card2);border-radius:999px;padding:3px 10px;font-size:13px}
   .empty{color:var(--muted);font-size:14px;padding:6px 2px;text-align:center}
   .empty svg{width:120px;height:93px;display:block;margin:0 auto 4px;opacity:.85}
-  .msg{margin-top:12px;color:#d9536f;font-size:14px;min-height:1em;text-align:center}
+  .msg{margin-top:12px;color:#d9536f;font-size:14px;min-height:1em;text-align:center;color:#ff9fb0}
 
   /* ночной экран: остаётся чёрным ради батареи */
   html.sleeping,html.sleeping body{background:#000;background-image:none}
@@ -102,15 +114,15 @@
   .wave .tags{position:relative;height:18px;font-size:11px}
   .wave .tags span{position:absolute;top:0;height:16px;line-height:16px;white-space:nowrap;overflow:hidden;
     padding-left:3px;border-left:2px solid;box-sizing:border-box}
-  .wave canvas{display:block;width:100%;height:64px;border-radius:12px;background:#fff}
+  .wave canvas{display:block;width:100%;height:64px;border-radius:12px;background:#120f1b}
   .wave .head{position:absolute;top:18px;bottom:0;width:3px;border-radius:3px;background:var(--accent);left:0;pointer-events:none}
   .moments{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .moments button{background:#fff;border-radius:999px;padding:5px 10px;font-size:12px;border-left:4px solid var(--c);text-align:left}
+  .moments button{background:var(--card);border-radius:999px;padding:5px 10px;font-size:12px;border-left:4px solid var(--c);text-align:left}
   .filters{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
   .filters button{background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--muted);box-shadow:var(--shadow)}
   .filters button.sel{background:var(--accent);color:#fff}
   .foot{margin-top:26px;color:var(--muted);font-size:12px;text-align:center}
-  #loading{position:fixed;inset:0;background:rgba(253,246,240,.94);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;z-index:9;color:var(--muted)}
+  #loading{position:fixed;inset:0;background:rgba(11,10,20,.95);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;z-index:9;color:#cfc3ee}
   #loading.on{display:flex}
   #loading svg{width:150px;height:116px;animation:breathe 1.6s ease-in-out infinite;transform-origin:50% 80%}
 </style>
@@ -161,12 +173,14 @@
       <button data-v="low">Низкая</button>
       <button data-v="mid">Средняя</button>
       <button data-v="high">Высокая</button>
+      <button data-v="max">Макс</button>
     </div>
 
     <div class="tips">
       <b>Соня просит перед сном:</b>
       <ul>
         <li>Поставь телефон на зарядку рядом с кроватью.</li>
+        <li>Хочешь слышать далёкие звуки (кот в коридоре, разговоры за стеной) — выбери чувствительность «Высокая» или «Макс». Тихие звуки Соня сама усилит.</li>
         <li>Экран останется включённым, но полностью чёрным. На iPhone 14 Pro чёрный цвет почти не тратит заряд. Можно положить экраном вниз.</li>
         <li>Не блокируй телефон и не закрывай Safari: иначе iOS выключит микрофон.</li>
         <li>Для надёжности: Настройки → Экран и яркость → Автоблокировка → <b>Никогда</b> (утром верни обратно).</li>
@@ -203,7 +217,7 @@
 
 <script type="module">
 /* ====================== Настройки ====================== */
-const APP_VER = 6;
+const APP_VER = 8;
 const MP_VER = '1.1.1'; // 1.2+ требует relaxed SIMD — Safari на iPhone его не умеет
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@${MP_VER}`;
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
@@ -213,16 +227,17 @@ const PRE_BLOCKS = 15;         // 1,5 с записи до начала звук
 const END_QUIET = 20;          // 2 с тишины — звук закончился
 const MAX_BLOCKS = 150;        // максимум 15 с на один фрагмент
 const CLIPS_PER_EPISODE = 3;   // сколько записей хранить на эпизод
-const SENS = { low: 14, mid: 10, high: 6 }; // на сколько дБ громче фона
+const SENS = { low: 14, mid: 10, high: 6, max: 3.5 }; // на сколько дБ громче фона
+const NEED_LOUD = { low: 2, mid: 2, high: 2, max: 3 }; // сколько блоков по 0,1 с подряд
 
 const CATS = {
-  snore:  { name: 'Храп',           emoji: '😴', color: '#8c9cf5', gap: 90 },
-  talk:   { name: 'Разговоры',      emoji: '🗣️', color: '#f5a55c', gap: 45 },
-  fart:   { name: 'Пуки',           emoji: '💨', color: '#8fcf3c', gap: 15 },
+  snore:  { name: 'Храп',           emoji: '😴', color: '#8fa2ff', gap: 90 },
+  talk:   { name: 'Разговоры',      emoji: '🗣️', color: '#ffb86b', gap: 45 },
+  fart:   { name: 'Пуки',           emoji: '💨', color: '#a3e635', gap: 15 },
   cough:  { name: 'Кашель и чих',   emoji: '🤧', color: '#f472b6', gap: 30 },
-  animal: { name: 'Животные',       emoji: '🐾', color: '#f2b93b', gap: 60 },
-  nature: { name: 'Природа',        emoji: '🌧️', color: '#4cc9a0', gap: 120 },
-  other:  { name: 'Другие звуки',   emoji: '🔊', color: '#b3a7c2', gap: 60 },
+  animal: { name: 'Животные',       emoji: '🐾', color: '#fbbf24', gap: 60 },
+  nature: { name: 'Природа',        emoji: '🌧️', color: '#34d399', gap: 120 },
+  other:  { name: 'Другие звуки',   emoji: '🔊', color: '#a3a0b8', gap: 60 },
 };
 const CAT_ORDER = Object.keys(CATS);
 
@@ -335,7 +350,7 @@ function show(id) {
   // ночью красим в чёрный и полоску статуса сверху
   const night = id === 'sleep';
   document.documentElement.classList.toggle('sleeping', night);
-  document.querySelector('meta[name="theme-color"]').content = night ? '#000000' : '#fdf6f0';
+  document.querySelector('meta[name="theme-color"]').content = night ? '#000000' : '#0b0a14';
   window.scrollTo(0, 0);
 }
 function loading(text) { $('#loading').classList.toggle('on', !!text); if (text) $('#loadingText').textContent = text; }
@@ -369,8 +384,24 @@ async function loadClassifier() {
   throw lastErr;
 }
 
+// Далёкие звуки тихие: перед распознаванием подтягиваем громкость
+// (до ×40, но без перегруза), а гул ниже ~60 Гц срезаем
+function boost(clip) {
+  const n = clip.length, out = new Float32Array(n);
+  const a = Math.exp(-2 * Math.PI * 60 / SR);
+  let px = 0, py = 0, pk = 0, sum = 0;
+  for (let i = 0; i < n; i++) {
+    const y = a * (py + clip[i] - px); px = clip[i]; py = y;
+    out[i] = y; pk = Math.max(pk, Math.abs(y)); sum += y * y;
+  }
+  const rms = Math.sqrt(sum / n) || 1e-9;
+  const g = Math.max(1, Math.min(40, 0.08 / rms, 0.95 / (pk || 1e-9)));
+  if (g > 1) for (let i = 0; i < n; i++) out[i] *= g;
+  return out;
+}
+
 function classifyClip(clip) {
-  const res = classifier.classify(clip, SR);
+  const res = classifier.classify(boost(clip), SR);
   const best = {};
   for (const r of res) for (const c of r.classifications) for (const k of c.categories) {
     if (!(k.score <= (best[k.categoryName] || 0))) best[k.categoryName] = k.score;
@@ -396,7 +427,7 @@ function wavBlob(f32) {
   v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
   w(36, 'data'); v.setUint32(40, n * 2, true);
   let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(f32[i]));
-  const g = Math.min(10, 0.9 / (pk || 1)); // ночные звуки тихие — усиливаем
+  const g = Math.min(30, 0.9 / (pk || 1)); // ночные звуки тихие — усиливаем, чтобы было слышно
   for (let i = 0; i < n; i++) {
     const s = Math.max(-1, Math.min(1, f32[i] * g));
     v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
@@ -498,7 +529,7 @@ function onBlock(b) {
   if (!R.ev) {
     R.pre.push(b); if (R.pre.length > PRE_BLOCKS) R.pre.shift();
     if (loud) {
-      if (++R.loudRun >= 2) {
+      if (++R.loudRun >= NEED_LOUD[R.sens]) {
         R.ev = { t0: Date.now() - R.pre.length * 100, blocks: R.pre, quiet: 0, peak: db };
         R.pre = []; R.loudRun = 0;
       }
@@ -756,7 +787,7 @@ async function openPlayer(btn) {
     el.querySelector('.pnow').textContent = 'размечаю запись…';
     try {
       await loadClassifier();
-      info = { w: windowsFrom(classifier.classify(pcm, SR), pcm.length) };
+      info = { w: windowsFrom(classifier.classify(boost(pcm), SR), pcm.length) };
       await dbPut('clipinfo', info, key);
     } catch (e) { console.warn(e); info = { w: [] }; }
   }
@@ -797,7 +828,7 @@ function drawPlayer() {
   const prog = t / dur, n = peaks.length, bw = 2 * dpr, step = W / n;
   for (let i = 0; i < n; i++) {
     const h = Math.max(2 * dpr, peaks[i] * H * 0.9);
-    g.fillStyle = (i + 0.5) / n <= prog ? '#8f6fe0' : '#cfc3e6';
+    g.fillStyle = (i + 0.5) / n <= prog ? '#ffffff' : '#6e6485';
     g.fillRect(i * step, (H - h) / 2, bw, h);
   }
   p.el.querySelector('.head').style.left = `calc(${prog * 100}% - 1px)`;
