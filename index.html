@@ -54,6 +54,7 @@
   .msg{margin-top:12px;color:#d9536f;font-size:14px;min-height:1em;text-align:center}
 
   /* ночной экран: остаётся чёрным ради батареи */
+  html.sleeping,html.sleeping body{background:#000;background-image:none}
   #sleep{background:#000;position:fixed;inset:0;overflow:hidden;color:#2a2a33}
   #sleep.on{display:block}
   #sleepBox{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;transition:left 2s,top 2s}
@@ -202,7 +203,7 @@
 
 <script type="module">
 /* ====================== Настройки ====================== */
-const APP_VER = 5;
+const APP_VER = 6;
 const MP_VER = '1.1.1'; // 1.2+ требует relaxed SIMD — Safari на iPhone его не умеет
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@${MP_VER}`;
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
@@ -329,7 +330,14 @@ function nightTitle(n) {
   return 'Ночь → ' + s;
 }
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } }
-function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); }
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  // ночью красим в чёрный и полоску статуса сверху
+  const night = id === 'sleep';
+  document.documentElement.classList.toggle('sleeping', night);
+  document.querySelector('meta[name="theme-color"]').content = night ? '#000000' : '#fdf6f0';
+  window.scrollTo(0, 0);
+}
 function loading(text) { $('#loading').classList.toggle('on', !!text); if (text) $('#loadingText').textContent = text; }
 
 /* ====================== Нейросеть ====================== */
