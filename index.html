@@ -83,6 +83,18 @@
   .ev .pl{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
   .ev .pl button{background:var(--card2);border-radius:10px;padding:7px 12px;font-size:14px}
   .ev .pl button.playing{background:var(--accent);color:#fff}
+  .player{margin-top:10px;background:var(--card2);border-radius:12px;padding:10px 10px 8px}
+  .prow{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+  .pp{width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;font-size:14px;flex:none}
+  .pnow{font-size:13px;margin-top:8px;min-height:1.3em}
+  .wave{position:relative;margin-top:6px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+  .wave .tags{position:relative;height:18px;font-size:11px}
+  .wave .tags span{position:absolute;top:0;height:16px;line-height:16px;white-space:nowrap;overflow:hidden;
+    padding-left:3px;border-left:2px solid;box-sizing:border-box}
+  .wave canvas{display:block;width:100%;height:64px;border-radius:6px;background:#0e1018}
+  .wave .head{position:absolute;top:18px;bottom:0;width:2px;background:#fff;left:0;pointer-events:none;box-shadow:0 0 6px #fff8}
+  .moments{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .moments button{background:var(--card);border-radius:999px;padding:5px 10px;font-size:12px;border-left:3px solid var(--c);text-align:left}
   .filters{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
   .filters button{background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--muted)}
   .filters button.sel{background:var(--card2);color:var(--text)}
@@ -150,7 +162,7 @@
 
 <script type="module">
 /* ====================== Настройки ====================== */
-const APP_VER = 3;
+const APP_VER = 4;
 const MP_VER = '1.1.1'; // 1.2+ требует relaxed SIMD — Safari на iPhone его не умеет
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@${MP_VER}`;
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
@@ -232,13 +244,13 @@ const RU = {
 let db;
 function openDB() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open('sonar', 1);
+    const r = indexedDB.open('sonar', 2);
     r.onupgradeneeded = () => {
-      const d = r.result;
-      d.createObjectStore('nights', { keyPath: 'id', autoIncrement: true });
-      const ev = d.createObjectStore('events', { keyPath: 'id', autoIncrement: true });
-      ev.createIndex('night', 'nightId');
-      d.createObjectStore('clips'); // ключ: "eventId:номер"
+      const d = r.result, has = n => d.objectStoreNames.contains(n);
+      if (!has('nights')) d.createObjectStore('nights', { keyPath: 'id', autoIncrement: true });
+      if (!has('events')) d.createObjectStore('events', { keyPath: 'id', autoIncrement: true }).createIndex('night', 'nightId');
+      if (!has('clips')) d.createObjectStore('clips');       // ключ: "eventId:номер" → WAV
+      if (!has('clipinfo')) d.createObjectStore('clipinfo'); // тот же ключ → разметка по секундам
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -325,7 +337,7 @@ function classifyClip(clip) {
   const f = best['Fart'] || 0;
   if (f >= 0.15 && cat !== 'fart' && f >= score * 0.5) { cat = 'fart'; score = f; }
   if (score < 0.1) cat = 'other';
-  return { cat, labels: labels.slice(0, 3).map(([l, s]) => [l, Math.round(s * 100)]) };
+  return { cat, labels: labels.slice(0, 3).map(([l, s]) => [l, Math.round(s * 100)]), timeline: windowsFrom(res, clip.length) };
 }
 
 function wavBlob(f32) {
@@ -478,6 +490,11 @@ async function processQueue() {
   } finally { if (R) R.busy = false; }
 }
 
+async function saveClip(key, clip, timeline) {
+  await dbPut('clips', wavBlob(clip), key);
+  await dbPut('clipinfo', { w: timeline }, key);
+}
+
 async function saveEvent(item, r) {
   const { cat, labels } = r;
   const end = item.t0 + item.dur;
@@ -485,12 +502,12 @@ async function saveEvent(item, r) {
   let ev;
   if (last && item.t0 - last.end < CATS[cat].gap * 1000) {
     ev = last; ev.end = end; ev.n++; ev.loud += item.dur;
-    if (ev.clips < CLIPS_PER_EPISODE) { await dbPut('clips', wavBlob(item.clip), `${ev.id}:${ev.clips}`); ev.clips++; }
+    if (ev.clips < CLIPS_PER_EPISODE) { await saveClip(`${ev.id}:${ev.clips}`, item.clip, r.timeline); ev.clips++; }
     await dbPut('events', ev);
   } else {
     ev = { nightId: R.night.id, cat, start: item.t0, end, n: 1, loud: item.dur, labels, clips: 1 };
     ev.id = await dbPut('events', ev);
-    await dbPut('clips', wavBlob(item.clip), `${ev.id}:0`);
+    await saveClip(`${ev.id}:0`, item.clip, r.timeline);
     R.lastByCat[cat] = ev;
   }
   R.counts[cat] = (R.counts[cat] || 0) + 1;
@@ -571,23 +588,178 @@ async function stopNight() {
 }
 
 /* ====================== Отчёт ====================== */
-let player = null, playingBtn = null, playingUrl = null;
-function stopPlay() {
-  if (player) { player.pause(); player = null; }
-  if (playingUrl) { URL.revokeObjectURL(playingUrl); playingUrl = null; }
-  if (playingBtn) { playingBtn.classList.remove('playing'); playingBtn.textContent = playingBtn.dataset.label; playingBtn = null; }
+/* ---------- Плеер с волной, перемоткой и отметками ---------- */
+const catOfLabel = l => LABEL2CAT[l] || 'other';
+const ruLabel = l => RU[l] || l;
+const mss = s => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
+
+function pcmFromWav(buf) {
+  const i16 = new Int16Array(buf, 44, Math.floor((buf.byteLength - 44) / 2));
+  const f = new Float32Array(i16.length);
+  for (let i = 0; i < i16.length; i++) f[i] = i16[i] / 32768;
+  return f;
 }
-async function play(btn) {
-  const same = btn === playingBtn;
-  stopPlay();
-  if (same) return;
-  const blob = await dbGet('clips', btn.dataset.key);
+
+// Разбор фрагмента по секундам: что нейросеть слышала в каждый момент
+function windowsFrom(res, len) {
+  const dur = len / SR;
+  const w = res.map((r, i) => {
+    const cats = r.classifications.flatMap(c => c.categories);
+    const top = cats.filter(k => !NOISE.has(k.categoryName) && k.score >= 0.05)
+      .sort((a, b) => b.score - a.score).slice(0, 4)
+      .map(k => [k.categoryName, Math.round(k.score * 100)]);
+    return { t: (r.timestampMs ?? i * 975) / 1000, top };
+  }).sort((a, b) => a.t - b.t);
+  w.forEach((x, i) => x.e = Math.min(dur, i + 1 < w.length ? w[i + 1].t : x.t + 0.975));
+  return w;
+}
+
+// Соседние секунды с одинаковым главным звуком склеиваем в «момент»
+function segmentsOf(win) {
+  const segs = [];
+  for (const w of win) {
+    const top = w.top[0];
+    if (!top || top[1] < 10) continue;
+    const last = segs[segs.length - 1];
+    if (last && last.l === top[0] && w.t - last.e < 0.05) last.e = w.e;
+    else segs.push({ l: top[0], t: w.t, e: w.e, agg: {} });
+    const s = segs[segs.length - 1];
+    for (const [l, p] of w.top) s.agg[l] = Math.max(s.agg[l] || 0, p);
+  }
+  for (const s of segs) s.top = Object.entries(s.agg).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  return segs;
+}
+const lblTxt = ([l, p]) => `${CATS[catOfLabel(l)].emoji} ${esc(ruLabel(l))} ${p}%`;
+
+let P = null; // открытый плеер
+function closePlayer() {
+  if (!P) return;
+  P.closed = true;
+  P.audio.pause();
+  cancelAnimationFrame(P.raf);
+  URL.revokeObjectURL(P.url);
+  P.el.remove();
+  P.btn.classList.remove('playing');
+  P = null;
+}
+
+async function openPlayer(btn) {
+  const key = btn.dataset.key;
+  if (P && P.key === key) return closePlayer();
+  closePlayer();
+  const blob = await dbGet('clips', key);
   if (!blob) return;
-  playingUrl = URL.createObjectURL(blob);
-  player = new Audio(playingUrl);
-  playingBtn = btn; btn.classList.add('playing'); btn.textContent = '■ стоп';
-  player.onended = stopPlay;
-  player.play().catch(stopPlay);
+  const pcm = pcmFromWav(await blob.arrayBuffer());
+  const dur = pcm.length / SR;
+  const el = document.createElement('div');
+  el.className = 'player';
+  el.innerHTML = `
+    <div class="prow"><button class="pp">▶</button><span class="ptime">0:00 / ${mss(dur)}</span></div>
+    <div class="pnow">&nbsp;</div>
+    <div class="wave"><div class="tags"></div><canvas></canvas><div class="head"></div></div>
+    <div class="moments"></div>`;
+  btn.closest('.ev').appendChild(el);
+  btn.classList.add('playing');
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio(url);
+  audio.preload = 'auto';
+  const p = P = { key, el, btn, url, audio, pcm, dur, win: [], segs: [], raf: 0, pending: 0, closed: false };
+
+  // волна
+  const canvas = el.querySelector('canvas'), wave = el.querySelector('.wave');
+  const dpr = window.devicePixelRatio || 1, cssW = wave.clientWidth, H = 64;
+  canvas.width = cssW * dpr; canvas.height = H * dpr;
+  const cols = Math.max(20, Math.floor(cssW / 3)), per = pcm.length / cols;
+  p.peaks = new Float32Array(cols);
+  let mx = 1e-6;
+  for (let c = 0; c < cols; c++) {
+    let m = 0; for (let i = Math.floor(c * per), e = Math.floor((c + 1) * per); i < e; i++) m = Math.max(m, Math.abs(pcm[i]));
+    p.peaks[c] = m; mx = Math.max(mx, m);
+  }
+  for (let c = 0; c < cols; c++) p.peaks[c] /= mx;
+  p.canvas = canvas; p.dpr = dpr;
+
+  const ppBtn = el.querySelector('.pp');
+  ppBtn.onclick = () => audio.paused ? audio.play().catch(() => {}) : audio.pause();
+  audio.onplay = () => { ppBtn.textContent = '❚❚'; loop(); };
+  audio.onpause = audio.onended = () => { ppBtn.textContent = '▶'; cancelAnimationFrame(p.raf); drawPlayer(); };
+  audio.onloadedmetadata = () => { if (p.pending) audio.currentTime = p.pending; };
+  const loop = () => { drawPlayer(); p.raf = requestAnimationFrame(loop); };
+
+  // перемотка пальцем
+  let drag = false;
+  const seek = ev => {
+    const r = wave.getBoundingClientRect();
+    const t = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * dur;
+    p.pending = t;
+    if (audio.readyState >= 1) audio.currentTime = t;
+    drawPlayer();
+  };
+  wave.onpointerdown = e => { drag = true; wave.setPointerCapture?.(e.pointerId); seek(e); };
+  wave.onpointermove = e => { if (drag) seek(e); };
+  wave.onpointerup = wave.onpointercancel = () => { drag = false; };
+
+  drawPlayer();
+  audio.play().catch(() => {});
+
+  // разметка по секундам (для старых записей — посчитать сейчас)
+  let info = await dbGet('clipinfo', key);
+  if (!info) {
+    el.querySelector('.pnow').textContent = 'размечаю запись…';
+    try {
+      await loadClassifier();
+      info = { w: windowsFrom(classifier.classify(pcm, SR), pcm.length) };
+      await dbPut('clipinfo', info, key);
+    } catch (e) { console.warn(e); info = { w: [] }; }
+  }
+  if (p.closed) return;
+  p.win = info.w;
+  p.segs = segmentsOf(p.win);
+  el.querySelector('.tags').innerHTML = p.segs.map(s => {
+    const c = CATS[catOfLabel(s.l)];
+    return `<span style="left:${s.t / dur * 100}%;width:${(s.e - s.t) / dur * 100}%;border-color:${c.color}">${c.emoji}${s.top[0][1]}%</span>`;
+  }).join('');
+  el.querySelector('.moments').innerHTML = p.segs.map((s, i) =>
+    `<button data-i="${i}" style="--c:${CATS[catOfLabel(s.l)].color}">${mss(Math.round(s.t))} · ${s.top.map(lblTxt).join(' · ')}</button>`
+  ).join('') || '<span class="sub" style="font-size:12px">Нейросеть не нашла тут ничего уверенного</span>';
+  el.querySelectorAll('.moments button').forEach(b => b.onclick = () => {
+    const s = p.segs[+b.dataset.i];
+    p.pending = s.t;
+    if (audio.readyState >= 1) audio.currentTime = s.t;
+    audio.play().catch(() => {});
+    drawPlayer();
+  });
+  drawPlayer();
+}
+
+function drawPlayer() {
+  const p = P; if (!p) return;
+  const t = p.audio.readyState >= 1 ? p.audio.currentTime : p.pending;
+  const { canvas, dpr, peaks, dur } = p, W = canvas.width, H = canvas.height, g = canvas.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  // цветные полосы: что звучало в этот момент
+  for (const w of p.win) {
+    const top = w.top[0];
+    if (!top || top[1] < 10) continue;
+    g.globalAlpha = 0.12 + 0.35 * Math.min(1, top[1] / 80);
+    g.fillStyle = CATS[catOfLabel(top[0])].color;
+    g.fillRect(w.t / dur * W, 0, (w.e - w.t) / dur * W, H);
+  }
+  g.globalAlpha = 1;
+  const prog = t / dur, n = peaks.length, bw = 2 * dpr, step = W / n;
+  for (let i = 0; i < n; i++) {
+    const h = Math.max(2 * dpr, peaks[i] * H * 0.9);
+    g.fillStyle = (i + 0.5) / n <= prog ? '#ffffff' : '#7a809c';
+    g.fillRect(i * step, (H - h) / 2, bw, h);
+  }
+  p.el.querySelector('.head').style.left = `calc(${prog * 100}% - 1px)`;
+  p.el.querySelector('.ptime').textContent = `${mss(t)} / ${mss(dur)}`;
+  if (p.win.length) {
+    const w = p.win.find(x => t >= x.t && t < x.e) || p.win[p.win.length - 1];
+    p.el.querySelector('.pnow').innerHTML = w.top.length
+      ? 'сейчас: ' + w.top.slice(0, 3).map(lblTxt).join(' · ')
+      : 'сейчас: тишина';
+  }
 }
 
 function summarize(events) {
@@ -601,7 +773,7 @@ function summarize(events) {
 
 let reportFilter = 'all';
 async function openReport(id) {
-  stopPlay();
+  closePlayer();
   reportFilter = 'all';
   const night = await dbGet('nights', id);
   if (!night) return goHome();
@@ -647,8 +819,8 @@ function renderReport(night, events) {
     const when = dur > 60000 ? `${hm(e.start)}–${hm(e.end)}` : hm(e.start);
     const extra = e.n > 1 ? ` · ${times(e.n)} за ${fmtDur(dur)}` : '';
     const btns = Array.from({ length: e.clips || 0 }, (_, k) => {
-      const lab = e.clips > 1 ? `▶ ${k + 1}` : '▶ слушать';
-      return `<button data-key="${e.id}:${k}" data-label="${lab}">${lab}</button>`;
+      const lab = e.clips > 1 ? `▶ запись ${k + 1}` : '▶ слушать';
+      return `<button data-key="${e.id}:${k}">${lab}</button>`;
     }).join('');
     const lbl = (e.labels || []).map(([l, p]) => `${esc(RU[l] || l)} ${p}%`).join(', ');
     return `<div class="ev" style="--c:${C.color}">
@@ -676,20 +848,20 @@ function renderReport(night, events) {
     const b = $('#delBtn');
     if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Точно удалить? Нажми ещё раз'; return; }
     loading('Удаляю…');
-    for (const e of events) { for (let k = 0; k < (e.clips || 0); k++) await dbDel('clips', `${e.id}:${k}`); await dbDel('events', e.id); }
+    for (const e of events) { for (let k = 0; k < (e.clips || 0); k++) { await dbDel('clips', `${e.id}:${k}`); await dbDel('clipinfo', `${e.id}:${k}`); } await dbDel('events', e.id); }
     await dbDel('nights', night.id);
     loading(null);
     goHome();
   };
   $('#reportBox').querySelectorAll('.filters button').forEach(b => b.onclick = () => {
-    stopPlay(); reportFilter = b.dataset.f; renderReport(night, events);
+    closePlayer(); reportFilter = b.dataset.f; renderReport(night, events);
   });
-  $('#reportBox').querySelectorAll('.pl button').forEach(b => b.onclick = () => play(b));
+  $('#reportBox').querySelectorAll('.pl button').forEach(b => b.onclick = () => openPlayer(b));
 }
 
 /* ====================== Главный экран ====================== */
 async function goHome() {
-  stopPlay();
+  closePlayer();
   show('home');
   await renderHome();
 }
